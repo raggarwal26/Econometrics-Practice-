@@ -1,0 +1,49 @@
+#econometrics problem set #1- understanding estimators
+#crime and unemployment- practical question
+list.files()
+library("readxl")
+econometrics_data_1<-read_excel("problemset1.xls")
+#about the data: the data comes from the FBI, and is from 2010. Unemployment rate comes fromm the US dept of labor,
+#and represents the preliminary estimates of the percentage of labor force who were unemployed in 2013 
+hist(econometrics_data_1$Violence,xlab="Number of Violence Crimes per 100,000 persons per Year", ylab="Frequency", breaks=19, col="#ff3da2")
+#the bin with the higehst frequency of violent crimes per 100,000 persons per year is the 250-300 bin
+hist(econometrics_data_1$Unemployment,xlab="Preliminary Unemployment Rate 2013", ylab="Frequency", breaks=19, col= "#3ffdc0")
+#the bin with the highest frequency of unemployment rates is the 6.5% to 7% unemployment rate bin
+econometrics_data_1[which.max(econometrics_data_1$Violence), ]
+library(stargazer)
+library(tidyverse)
+summary(econometrics_data_1)
+plot(econometrics_data_1$Unemployment,econometrics_data_1$Violence, xlab= "Unemployment Rate", ylab= "Rate of Violent Crimes per 100,000 people", col="#37107f" )
+cor(econometrics_data_1$Unemployment,econometrics_data_1$Violence)
+#the correlation between the unemployment rate and violenet crime rate is 0.42, which means that there is a weak positive relationship. As unemployment rate increases, we would expect to see a slight increase in the violenet crime rate
+outlier_check<-econometrics_data_1%>%filter(State != "District of Columbia")
+cor(outlier_check$Unemployment,outlier_check$Violence)
+#since District of Columbia had a violence crimes rate double of any other states, I re-ran the correlation test to see if the data showed a stronger correlation.
+#the data did display a change in correlation from 0.42 to 0.43, a rather small change in correlation
+#when running regressions in R, format Y variable ~ x variable(s)
+problem_set_one<-lm(econometrics_data_1$Violence~econometrics_data_1$Unemployment)
+View(problem_set_one)
+stargazer(problem_set_one, type='html', out="Problem Set One Econometrics")
+summary(problem_set_one)
+#coefficient on unemployment: 53.35 -> for every one percent increase in unemployment rate, we predict that the rate of violent crimes per 100,000 people will increase by 53.35
+sd(econometrics_data_1$Unemployment)
+sd(econometrics_data_1$Violence)
+#question 9, what would this model predict would be the increase in the rate of violent crime for a 1 standard deviation increase in unemployment
+#using formula predicted change in crime = B1 * SDunemplpyment 
+B_1<-53.348
+predicted_change_in_crime<- B_1*sd(econometrics_data_1$Unemployment)
+print(predicted_change_in_crime)
+#a one standard deviation increase in the unemployment rate is associated with a predicted increase of 82.12 incidents of violent crime per 100,000 people 
+#second part, asking for the increase in terms of standard deviations of the rate of violence 
+predicted_change_in_crime/sd(econometrics_data_1$Violence)
+#the increase in terms of the standard deviation of violence is 0.42
+#this means that an increase in the unemployment rate by one standard deviation, based on the model, will yeild an increase in 42% of the standard deviation in violent crime rate
+#in simple linear regression (one x variable), the standardized regression coefficient is always exactly equal to the correlation coefficient (r)
+#thus the reserve effect would see the same standardized increase 0.42 -> to find the increase in unemployment rate in raw data, need to multiply the two 
+0.420883*sd(econometrics_data_1$Unemployment)
+#a regression of unemployment on violent crime suggests that for an increase by one standard deviation in the rate of violent crimes, the unemployment rate will increase by 0.65 percentage points 
+#from the data, we cannot determine a causal relationship (ex. that one variable causes the other to increase); however, the two variables do appear to be positively correlated, and thus as one chagnes, the other moves in the same direction
+#it might be incorrect to conclude that increases in unemployment lead to increases in rates of violent crimes, since based on the data we can see that as violent crime rates increase, unemployment rates also increase. 
+#Additionally, there are many other variables that could impact these results that are not captured in a 2 variable model 
+#In a simple linear regression (one x and y variable), we cannot determine causality, because the regression can only test for correlation. We cannot test cause and effect
+#more importantly, if we falsely conclude a causal relationship, this can have negative consequences on informing policy decisions
