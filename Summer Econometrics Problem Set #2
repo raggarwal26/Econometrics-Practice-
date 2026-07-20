@@ -1,0 +1,108 @@
+#This R script is for the second Econometrics Problem Set: understanding ordinary least squares regressions
+#This dataset will be used to assess if there is any relationship between NBA wages and explanatory variables 
+library(tidyverse)
+#install.packages('here')
+#install.packages("ggcorrplot")
+library(here)
+library(readxl)
+library(ggcorrplot)
+#for this problem set use the dataset for problem set number 2  located at this link: https://ben-lambert.com/econometrics-course-problem-sets-and-data/
+View(NBAsalary)
+#descriptions for each column: 
+#ID= player ID, marr= martial status (1= married, 0=single), age: player's age, black: race indicator (1 if Black, 0 otherwise), children: number of children the player has, wage: annual salary, lwage= natural log of wage, exper: years of experience in NBA, expersq: experience squared, agesq: age squared, coll: number of years spent playing colllege basketball pre-NBA, position breakdowns, performance & allocades, marrblack: marr * black 
+ggplot(data=NBAsalary, mapping=aes(y=wage))+geom_boxplot(fill="pink", color="black",outlier.color ="darkred")+labs(
+  title="Distribution of Overall NBA Wages",
+  xlab="Annual Wage (in $1000)",
+  ylab="")
+#player salaries are skewed towards infinity, with the highest recorded datapoint being around 5.5 Million USD while the median is slightly aboce 1,000,000. Also, the third quartile is around 2,000,000
+str(NBAsalary)
+#initial data set has 269 rows of observations and 23 columns of data
+sum(rowSums(is.na(NBAsalary))>0)
+#there are 29 rows with NA values 
+NBAsalary<-NBAsalary %>% 
+  mutate(draft=as.numeric(draft))
+nbasalary1<-NBAsalary %>% 
+  select(!ID)
+corr_matrix_all<-cor(nbasalary1, use="complete.obs")
+#through the above command I have created a correlation matrix for all of the variables in this dataset. I have used the use="complete.obs" to remove all rows that have an NA value from the data. This means the 29 rows from the original dataset are no longer being factored in, since having them would cause issues when running regressions and assessing correlations 
+#New total number of observations: 240
+print(round(corr_matrix_all,2))
+#the following command will be used to sort the correlations in descending order
+ggcorrplot(corr_matrix_all, 
+           method= "square", #the method explains how we want the data displayed
+           type="lower", #this allows us to ignore repeate correlations (ex. marr to exper and then exper to marr will have the same correlation)
+           hc.order = TRUE, #hierarchical clustering order:this puts similar variables together
+           lab=FALSE, #allows us to purely use the color spectrum instead of the numbers in order to ensure that the grid is readable. We can still access the numbers by purely seeing the values 
+           show.diag= FALSE, #this removes the variables that are correlated with themselves (ex. marr with marr, which will always be 1)
+           colors= c("lightpink", "white","darkred"),
+           title = "Full Correlation Matrix (All Variables)",
+           ggtheme= theme_minimal())+
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+#age and agesqaured are very highly correlated with experience. If we use both of these measures in our regression we will run into the issue of mutlicolinearity. If this occurs our regression results will not be able to accurately attribute the the changes in wages to either of these variables 
+#aside from the log of wages, points has the highest correlation with wages followed by average min, rebounds, and minutes
+ggplot(data=nbasalary1, mapping=aes(x=exper, y=wage))+geom_point()+geom_smooth(method='lm', se=FALSE)
+nbasalary1 %>% 
+  summarize(correlation= cor(exper, wage, use="complete.obs"))
+#the correlation between wages and experience is 0.409 and based on the scatterplot there seems to be a weak positive relationship between experience and wages 
+Model_exp<-lm(wage~exper, nbasalary1)
+coef(Model_exp)
+#linear model: y=807.9317 + 120.3166X; where Y is the wage, X is the experience,the  intercept is 807.9317, which implies that with zero years of experience the starting salary will be 807,932 usd which doesn't make sense with the data. The coefficient for experience says that with each additional year of experience the player's salary increases by 120.3166
+#the estimates of the effect of experience on wages is too big. The Gauss-Markov assumption of no zero conditional mean of errors. This is because functional misspecification produces biased estimators allowing for endogenity 
+model_age<- lm(wage~age, nbasalary1)
+coef(model_age)
+#linear model: y= -1341.7284 +100.9546X
+#y=wage, x=age, the y intercept means that at age zero, a player's nba salary would be -1341728.4 usd which doesn't serve as a very useful datapoint because salaries cannot go below $0. The coeficient for the age variable is $100,954.6 which implies that with a 1 year increase in age, player wages would increase on average by $100,954.6. While there is a positive relationship, the relationship appears to be overstated 
+-1341.7284 +100.9546*30
+#the average wage for a 30 year old based on the model is 1,686,910 usd
+-1341.7284 +100.9546*90
+#the average wage for a 90 year old based on the model is 7,744,186 usd. The problem with the estimate for a 90 year old is that it doesn't make logical sense. With age agility and speed decrese and so the likelihood that a 90 year would even be able to play basketball, let alone to the point where they are bringing in 7.7 million usd per year doesn't seem realistic. This model puts age as a linear variable, when more realistically, age should probably be squared to account for the fact that most atheltes peak around 20s and 30s, and begin to see declines in their skills as they age beyond a certain point 
+model_ageandexp<- lm(wage~age+exper, nbasalary1)
+coef(model_ageandexp)
+#the new model is y= 3295.2932 -110.1153B1 +223.6860B2, where age is B1, and experience is B2. The sign for age has flipped to become negative. This is because experience and age are very highly correlated with one another. Because of multicolinearity our regression model cannot accurately determine what the effects of age  and experience individually are on wages
+model_points<-lm(wage~points, nbasalary1)
+coef(model_points)
+#linear model: y=278.1023 +111.6667X
+ggplot(data = nbasalary1, mapping = aes(x=points, y=wage))+geom_point()+
+  geom_abline(intercept= coef(model_points)[1],
+              slope= coef(model_points)[2],
+              color="pink",
+              linewidth=1.5)
+111.6667*10
+#for a ten point increase per game, the model predicts the wage to be 1,116,667 usd
+nbasalary_2<-nbasalary1 %>% 
+  mutate(residuals= resid(model_points))
+View(nbasalary_2)
+ggplot(data=nbasalary_2, mapping=aes(x=points, y=residuals))+geom_point()
+#to check for hetroskedacity we should plot against the original independent variable or the fitted values to see if the variance of the errors in respect to the independent variables is equal to sigma squared or not.
+#based on the residual plot, hetroskedascity is present. we see that there is a non-constant variance in the data 
+#one aspect that could be causing hetroskedasticy is the exlcusion of other variables that play a role in predicting wages aside from points
+#generally, based on the residual graph, I think the model is overstating the role of points in predicting wage. This is probably because there are many other factors that play a role in determining wages 
+nbasalary_3<-nbasalary_2 %>% 
+  mutate(points_squared= points^2, 
+         points_cubed= points^3)
+View(nbasalary_3)
+model_points_squared<-lm(wage~points +points_squared, nbasalary_3)
+coef(model_points_squared)
+#points_squared linear model: y= 396.641334 +85.435492B1 +1.077653B2
+model_points_cubed<-lm(wage~points+points_squared+points_cubed, nbasalary_3)
+coef(model_points_cubed)
+#y=59.2577080 +207.2324498B1 -9.6892272B2 +0.2606081B3
+summary(model_points)
+#model_points: r squared = 0.4317, adjusted rsquared: 0.4296
+summary(model_points_squared)
+#model_points_squared: r squared = 0.4339, adjusted r squared: 0.4297
+summary(model_points_cubed)
+#model_points_cubed: r squared= 0.4427, adjusted r squared= 0.4363 
+#model 3 has the highest r squared value of .4427. This means that 44.27%  of the variation in the wage rate can be predicted using the variable in this model 
+#the coeficients in model 2 are 85.44 for B1 and 1.078 for B2. What this means is that for every additional point wages are increasing by 85440 +2* 1.078 
+#the model with the highest adjusted R squared is model_points_cubed with an r squared value of 0.4363. 
+#although model_points_cubed has the highest R squared and adjusted R squared values, I would opt to use model_points because as the expoential power for points increases, we can run the risk of overfitting the data, and since between the three models, there is less than a 2% difference in the amount of variation in wages that can be attributed to the model, I am inclined to believe that what this model is missing are other key variables
+model_version1<-lm(lwage~points+exper+expersq+rebounds+assists+marr, nbasalary_3)
+coef(model_version1)
+#Y=5.44 + 0.059B1+ 0.16B2 -0.006B3+ 0.06B4+0.029B5-0.015B6
+nbasalary_3<-nbasalary_3 %>% 
+  mutate(fitted_data= fitted(model_version1),
+         residuals_v1= resid(model_version1))
+ggplot(data=nbasalary_3, mapping=aes(x=fitted_data, y=residuals_v1))+geom_point()
+summary(model_version1)
+#r squared = .5066, adjusted R2 = 0.4953
